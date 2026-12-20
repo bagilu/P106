@@ -72,23 +72,38 @@ function renderChoices(containerId, defKey, namePrefix){
   ).join("");
 }
 function renderCountries(selectId){
-  $(selectId).innerHTML = COUNTRIES.map(([v,l])=>`<option value="${v}" ${v==="TW"?"selected":""}>${l}</option>`).join("");
+  const isSearch = selectId === "searchCountry";
+  const options = COUNTRIES.map(([v,l])=>`<option value="${v}" ${!isSearch && v==="TW"?"selected":""}>${l}</option>`).join("");
+  $(selectId).innerHTML = (isSearch ? '<option value="">不限</option>' : '') + options;
 }
 function updateRegionUI(prefix){
   const country = $(`${prefix}Country`).value;
   const selectWrap = $(`${prefix}RegionSelectWrap`);
   const textWrap = $(`${prefix}RegionTextWrap`);
   const select = $(`${prefix}Region`);
+
+  if(!country){
+    textWrap.classList.add("hidden");
+    selectWrap.classList.remove("hidden");
+    select.innerHTML = '<option value="">不限</option>';
+    select.disabled = true;
+    return;
+  }
+
+  select.disabled = false;
   if(country === "OTHER"){
     selectWrap.classList.add("hidden"); textWrap.classList.remove("hidden");
     return;
   }
+
   textWrap.classList.add("hidden"); selectWrap.classList.remove("hidden");
   const list = REGIONS[country] || [];
   select.innerHTML = `<option value="">不限／未指定</option>` + list.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
 }
 function currentRegionValue(prefix){
-  return $(`${prefix}Country`).value === "OTHER" ? $(`${prefix}RegionText`).value.trim() : $(`${prefix}Region`).value;
+  const country = $(`${prefix}Country`).value;
+  if(!country) return "";
+  return country === "OTHER" ? $(`${prefix}RegionText`).value.trim() : $(`${prefix}Region`).value;
 }
 function setupStaticUI(){
   renderChoices("placeCategories","categories","placeCategories");
@@ -106,6 +121,8 @@ function setupStaticUI(){
   renderChoices("searchPartySizes","partySizes","searchPartySizes");
   renderChoices("searchTimeSlots","timeSlots","searchTimeSlots");
   renderCountries("placeCountry"); renderCountries("searchCountry");
+  $("placeCountry").value="TW";
+  $("searchCountry").value="";
   updateRegionUI("place"); updateRegionUI("search");
 }
 
@@ -283,6 +300,7 @@ function searchCriteria(){
   };
 }
 function intersects(a=[],b=[]){ const set=new Set(a||[]); return (b||[]).some(x=>set.has(x)); }
+// Query rule: unchecked/blank = unrestricted; OR within each group; AND across groups.
 function hardMatch(p,c){
   if(c.name && !String(p.PlaceName||"").toLowerCase().includes(c.name)) return false;
   if(c.categories.length && !intersects(p.Categories,c.categories)) return false;
@@ -312,7 +330,7 @@ async function doSearch(e){
   $("resultCount").textContent=`${rows.length} 筆`;
 }
 function clearSearch(){
-  $("searchForm").reset(); $("searchCountry").value="TW"; updateRegionUI("search");
+  $("searchForm").reset(); $("searchCountry").value=""; updateRegionUI("search");
   ["searchCategories","searchBudgets","searchAtmospheres","searchParkingLevels","searchStationDistances","searchPartySizes","searchTimeSlots"].forEach(id=>setSelectedValues(id,[]));
   doSearch();
 }
